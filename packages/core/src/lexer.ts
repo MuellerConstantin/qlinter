@@ -1,4 +1,4 @@
-import { createToken, Lexer, type TokenType } from 'chevrotain';
+import { createToken, Lexer, tokenMatcher, type IToken, type TokenType } from 'chevrotain';
 
 /**
  * Qlik Sense reserved keywords extracted from the Qlik Engine (12.2386.30) GetBaseBNF dump.
@@ -777,6 +777,9 @@ function structuralKeyword(name: string, pattern: RegExp, categories: TokenType[
   return createToken({ name, pattern, longer_alt: identifierToken, categories: [keywordToken, ...categories] });
 }
 
+const subKeywordToken = structuralKeyword('Sub', /Sub\b/i, [blockOpenToken, controlClauseToken]);
+const callKeywordToken = structuralKeyword('Call', /Call\b/i, [controlClauseToken]);
+
 const blockKeywordTokens = [
   structuralKeyword('EndSub', /EndSub\b/i, [blockCloseToken, statementTerminatorToken]),
   structuralKeyword('EndIf', /EndIf\b/i, [blockCloseToken, statementTerminatorToken]),
@@ -789,12 +792,12 @@ const blockKeywordTokens = [
   structuralKeyword('Else', /Else(?!If)\b/i, [statementTerminatorToken]),
   structuralKeyword('Default', /Default\b/i, [statementTerminatorToken]),
   structuralKeyword('Do', /Do\b/i, [blockOpenToken, statementTerminatorToken, controlClauseToken]),
-  structuralKeyword('Sub', /Sub\b/i, [blockOpenToken, controlClauseToken]),
+  subKeywordToken,
   structuralKeyword('If', /If\b/i, [blockOpenToken, controlClauseToken]),
   structuralKeyword('For', /For\b/i, [blockOpenToken, controlClauseToken]),
   structuralKeyword('Switch', /Switch\b/i, [blockOpenToken, controlClauseToken]),
   structuralKeyword('Case', /Case\b/i, [controlClauseToken]),
-  structuralKeyword('Call', /Call\b/i, [controlClauseToken]),
+  callKeywordToken,
   structuralKeyword('Exit', /Exit\b/i, [controlClauseToken]),
 ];
 
@@ -831,9 +834,32 @@ const clauseKeywordTokens = [
   structuralKeyword('Order', /Order\b/i, [clauseStarterToken]),
 ];
 
+const TRACE_KEYWORD_PATTERN = /^Trace\b/i;
+
+/*
+ * The word after `Sub` or `Call` is "the name of the subroutine", so a
+ * subroutine called `Trace` is a name there, not a Trace statement; it falls
+ * through to the identifier token.
+ *
+ * @see {@link https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/Sub.htm | Sub..end sub}
+ * @see {@link https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/Call.htm | Call}
+ * @see {@link https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptRegularStatements/Trace.htm | Trace}
+ */
+function matchTraceKeyword(text: string, offset: number, matchedTokens: IToken[]): RegExpExecArray | null {
+  const previous = matchedTokens[matchedTokens.length - 1] as IToken | undefined;
+
+  if (previous !== undefined && (tokenMatcher(previous, subKeywordToken) || tokenMatcher(previous, callKeywordToken))) {
+    return null;
+  }
+
+  return TRACE_KEYWORD_PATTERN.exec(text.slice(offset));
+}
+
 export const traceKeywordToken = createToken({
   name: 'TraceKeyword',
-  pattern: /Trace\b/i,
+  pattern: { exec: matchTraceKeyword },
+  start_chars_hint: ['T', 't'],
+  line_breaks: false,
   longer_alt: identifierToken,
   push_mode: 'trace_body',
 });
