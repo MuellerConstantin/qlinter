@@ -2365,6 +2365,21 @@ simply nothing this rule can safely do about it.
 vCategory = If(vYear >= 2025 and vMonth >= 6, 'late 2025 or later', 'before mid-2025');
 ```
 
+The same goes for every clause of a control statement — the row of an `If`,
+`ElseIf`, `For`, `For Each`, `Do`, `Loop`, `Switch`, `Case`, `Sub`, `Call` or
+`Exit`. Qlik ends each clause "with either a semicolon or end-of-line", so it
+"must not cross a line boundary"
+([If..then](https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/If.htm),
+[Script control statements](https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/script-control-statements.htm)).
+Calls on such a row are left whole, however long the row.
+
+```qlik
+// Skipped: breaking FieldNumber apart would split the If clause across rows.
+If NoOfRows('$(vTable)') > 0 and FieldNumber('$(vField)', '$(vTable)') > 0 Then
+```
+
+That includes an `If` whose condition is parenthesised, `If (x > 0) Then`.
+
 The autofix puts each argument that _opens on the over-long line_ on a line of
 its own. A call that also closes there is separated whole, its closing `)`
 moved onto its own line as well; one that reaches further down keeps everything

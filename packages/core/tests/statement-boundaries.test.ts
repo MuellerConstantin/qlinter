@@ -4,6 +4,7 @@ import {
   blockCloseToken,
   blockOpenToken,
   clauseStarterToken,
+  controlClauseToken,
   keywordToken,
   lexer,
   sourceClauseToken,
@@ -43,6 +44,22 @@ describe('statement boundaries', () => {
 
       expect(tokenMatcher(token, blockOpenToken)).toBe(true);
       expect(tokenMatcher(token, keywordToken)).toBe(true);
+    });
+
+    it.each(['If', 'ElseIf', 'For', 'Do', 'Loop', 'Switch', 'Case', 'Sub', 'Call', 'Exit'])(
+      '%s opens a control-statement clause',
+      (image) => {
+        const [token] = tokenize(image);
+
+        expect(tokenMatcher(token, controlClauseToken)).toBe(true);
+        expect(tokenMatcher(token, keywordToken)).toBe(true);
+      },
+    );
+
+    it.each(['Else', 'Default', 'End', 'Next', 'Then'])('%s opens no control-statement clause', (image) => {
+      const [token] = tokenize(image);
+
+      expect(tokenMatcher(token, controlClauseToken)).toBe(false);
     });
 
     it('keeps If a function when it is called as one', () => {

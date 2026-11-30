@@ -1,8 +1,10 @@
 import { tokenMatcher, type IToken } from 'chevrotain';
 import {
   blockCloseToken,
+  builtinFunctionToken,
   clauseStarterToken,
   colonToken,
+  controlClauseToken,
   equalsToken,
   identifierToken,
   semicolonToken,
@@ -99,6 +101,34 @@ export function statementStartLines(tokens: IToken[]): ReadonlySet<number> {
     }
 
     previous = { tokens: lineTokens, starts };
+  }
+
+  return out;
+}
+
+/*
+ * The rows holding a clause of a control statement. Qlik ends such a clause at
+ * the end of its row, so no fix may push part of it onto the next one. Only a
+ * row that starts a statement counts: deeper in a statement the same word is
+ * not a clause of its own.
+ *
+ * `If (x) Then` lexes its `If` as the function, which the lexer cannot tell
+ * apart without context. No statement opens with an expression, so an `If`
+ * call heading a statement is taken for the keyword it has to be.
+ */
+export function controlClauseLines(tokens: IToken[]): ReadonlySet<number> {
+  const starts = statementStartLines(tokens);
+  const out = new Set<number>();
+
+  for (const { line, tokens: lineTokens } of groupByLine(tokens)) {
+    const [first] = lineTokens;
+    const isClause =
+      tokenMatcher(first, controlClauseToken) ||
+      (tokenMatcher(first, builtinFunctionToken) && first.image.toLowerCase() === 'if');
+
+    if (starts.has(line) && isClause) {
+      out.add(line);
+    }
   }
 
   return out;

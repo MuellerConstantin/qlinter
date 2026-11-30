@@ -3,7 +3,7 @@ import { builtinFunctionToken, commaToken } from '../lexer.js';
 import type { Rule, Finding } from '../types.js';
 import type { LineSpan } from '../lines.js';
 import { tokenRange } from '../token.js';
-import { isKeywordLessAssignment, splitStatements } from './utils/statements.js';
+import { controlClauseLines, isKeywordLessAssignment, splitStatements } from './utils/statements.js';
 import { isCloseParen, isOpenParen } from './utils/tokens.js';
 import { whitespaceEndAfter, whitespaceStartBefore } from './utils/whitespace.js';
 
@@ -67,6 +67,7 @@ function breakableCalls(
   lines: LineSpan[],
   lineEnding: string,
   maxLineLength: number,
+  rowBound: ReadonlySet<number>,
 ): Finding[] {
   const out: Finding[] = [];
   let i = 0;
@@ -96,7 +97,7 @@ function breakableCalls(
     const closeToken = tokens[closeIdx];
     const funcLine = funcToken.startLine ?? 1;
 
-    if (lineLengthAt(lines, funcLine) <= maxLineLength) {
+    if (lineLengthAt(lines, funcLine) <= maxLineLength || rowBound.has(funcLine)) {
       i++;
       continue;
     }
@@ -163,6 +164,8 @@ export const multilineCall: Rule<MultilineCallOptions, 'multiline-call'> = {
   // eslint-disable-next-line no-restricted-syntax -- each argument travels onto its own line byte for byte, comment and all
   check: ({ source, tokens, whitespaces, lines, lineEnding }, { maxLineLength }) => {
     const out: Finding[] = [];
+    /* Breaking a call on one of these rows moves half the clause onto a row Qlik will not read. */
+    const rowBound = controlClauseLines(tokens);
 
     for (const statement of splitStatements(tokens)) {
       /* Breaking one of these apart moves half of it onto a row Qlik will not read. */
@@ -170,7 +173,7 @@ export const multilineCall: Rule<MultilineCallOptions, 'multiline-call'> = {
         continue;
       }
 
-      out.push(...breakableCalls(statement, source, whitespaces, lines, lineEnding, maxLineLength));
+      out.push(...breakableCalls(statement, source, whitespaces, lines, lineEnding, maxLineLength, rowBound));
     }
 
     return out;

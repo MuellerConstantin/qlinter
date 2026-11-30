@@ -761,6 +761,18 @@ export const blockCloseToken = createToken({ name: 'BlockClose', pattern: Lexer.
  */
 export const statementTerminatorToken = createToken({ name: 'StatementTerminator', pattern: Lexer.NA });
 
+/**
+ * Keywords that open a clause of a control statement. Qlik ends each clause at
+ * a semicolon or the end of its line, so it "must not cross a line boundary".
+ * Clauses that are a bare keyword — `Else`, `Default`, the closers other than
+ * `Loop` — are not members: nothing in them could be split.
+ *
+ * @see {@link https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/script-control-statements.htm | Script control statements}
+ * @see {@link https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/If.htm | If..then..elseif..else..end if}
+ * @see {@link https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/Call.htm | Call}
+ */
+export const controlClauseToken = createToken({ name: 'ControlClause', pattern: Lexer.NA });
+
 function structuralKeyword(name: string, pattern: RegExp, categories: TokenType[]): TokenType {
   return createToken({ name, pattern, longer_alt: identifierToken, categories: [keywordToken, ...categories] });
 }
@@ -771,15 +783,19 @@ const blockKeywordTokens = [
   structuralKeyword('EndSwitch', /EndSwitch\b/i, [blockCloseToken, statementTerminatorToken]),
   structuralKeyword('End', /End\b/i, [blockCloseToken, statementTerminatorToken]),
   structuralKeyword('Next', /Next\b/i, [blockCloseToken, statementTerminatorToken]),
-  structuralKeyword('Loop', /Loop\b/i, [blockCloseToken, statementTerminatorToken]),
+  structuralKeyword('Loop', /Loop\b/i, [blockCloseToken, statementTerminatorToken, controlClauseToken]),
   structuralKeyword('Then', /Then\b/i, [statementTerminatorToken]),
+  structuralKeyword('ElseIf', /ElseIf\b/i, [controlClauseToken]),
   structuralKeyword('Else', /Else(?!If)\b/i, [statementTerminatorToken]),
   structuralKeyword('Default', /Default\b/i, [statementTerminatorToken]),
-  structuralKeyword('Do', /Do\b/i, [blockOpenToken, statementTerminatorToken]),
-  structuralKeyword('Sub', /Sub\b/i, [blockOpenToken]),
-  structuralKeyword('If', /If\b/i, [blockOpenToken]),
-  structuralKeyword('For', /For\b/i, [blockOpenToken]),
-  structuralKeyword('Switch', /Switch\b/i, [blockOpenToken]),
+  structuralKeyword('Do', /Do\b/i, [blockOpenToken, statementTerminatorToken, controlClauseToken]),
+  structuralKeyword('Sub', /Sub\b/i, [blockOpenToken, controlClauseToken]),
+  structuralKeyword('If', /If\b/i, [blockOpenToken, controlClauseToken]),
+  structuralKeyword('For', /For\b/i, [blockOpenToken, controlClauseToken]),
+  structuralKeyword('Switch', /Switch\b/i, [blockOpenToken, controlClauseToken]),
+  structuralKeyword('Case', /Case\b/i, [controlClauseToken]),
+  structuralKeyword('Call', /Call\b/i, [controlClauseToken]),
+  structuralKeyword('Exit', /Exit\b/i, [controlClauseToken]),
 ];
 
 /**

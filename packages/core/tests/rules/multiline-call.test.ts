@@ -228,6 +228,44 @@ describe('multiline-call', () => {
     expect(result.diagnostics).toEqual([]);
   });
 
+  /*
+   * Each clause of a control statement "must not cross a line boundary".
+   * @see https://help.qlik.com/en-US/sense/May2026/Subsystems/Hub/Content/Sense_Hub/Scripting/ScriptControlStatements/script-control-statements.htm
+   */
+  it.each([
+    ["If NoOfRows('t') > 0 and FieldNumber('f', 't') > 0 Then\nEnd If\n", 'an If clause'],
+    ["If (FieldNumber('f', 't') > 0) Then\nEnd If\n", 'an If clause with a parenthesised condition'],
+    ["If x Then\nElseIf FieldNumber('f', 't') > 0 Then\nEnd If\n", 'an ElseIf clause'],
+    ["For i = 1 to Len(KeepChar('abc', ','))\nNext i\n", 'a For clause'],
+    ["For Each f in FileList(Replace('a', 'b', 'c'))\nNext f\n", 'a For Each clause'],
+    ["Do While Len(KeepChar('abc', ',')) > 0\nLoop\n", 'a Do clause'],
+    ["Do\nLoop Until Len(KeepChar('abc', ',')) > 0\n", 'a Loop clause'],
+    ["Switch Mid('abcdef', 2, 3)\nCase Mid('abcdef', 2, 3)\nEnd Switch\n", 'Switch and Case clauses'],
+    ["Call Report(Replace('a', 'b', 'c'))\n", 'a Call statement'],
+    ["Exit Script When Len(KeepChar('abc', ',')) > 0;\n", 'an Exit clause'],
+  ])('leaves a call whole on %#: %s', (source) => {
+    const result = formatRule(source, multilineCall, { maxLineLength: 20 });
+
+    expect(result.output).toBe(source);
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('still breaks an If call that heads a line inside a LOAD', () => {
+    const diagnostics = lintRule("Load\n    A,\n    If(a, 'b', 'c') as B\nFrom t;\n", multilineCall, {
+      maxLineLength: 20,
+    });
+
+    expect(diagnostics).toHaveLength(1);
+  });
+
+  it('still breaks a call in the body of a control statement', () => {
+    const diagnostics = lintRule("If x Then\nLet vX = If(a, 'b', 'c');\nEnd If\n", multilineCall, {
+      maxLineLength: 20,
+    });
+
+    expect(diagnostics).toHaveLength(1);
+  });
+
   it('breaks the same call once it is written as a Let statement', () => {
     const diagnostics = lintRule("Let vX = If(a, 'b', 'c');\n", multilineCall, { maxLineLength: 20 });
 
