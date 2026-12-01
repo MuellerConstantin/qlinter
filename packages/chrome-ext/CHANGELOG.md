@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1]
+
+### Fixed
+
+- Formatting no longer breaks a script so that Qlik refuses to load it. A long
+  function call in the line of an `If`, `ElseIf`, `For`, `Do`, `Loop`,
+  `Switch`, `Case`, `Call` or `Exit` was split across several lines, but Qlik
+  requires each of these clauses to stay on one line. Such calls are now left
+  whole.
+- A subroutine named `Trace` is formatted like any other. `Sub Trace(...)` was
+  taken for a `Trace` statement, which left its body up to the first `;`
+  unformatted and put the lines after it at the wrong indent.
+
 ## [0.5.0]
 
 ### Added
